@@ -41,7 +41,11 @@ ADMIN_P12_PASSWORD=$(secret)
 OIDC_CLIENT_ID=FALTA_CONFIGURAR_EN_MICROSOFT_ENTRA
 OIDC_CLIENT_SECRET=FALTA_CONFIGURAR_EN_MICROSOFT_ENTRA
 OIDC_SERVER_METADATA_URL=https://login.microsoftonline.com/TENANT_ID/v2.0/.well-known/openid-configuration
+<<<<<<< HEAD
 ADMIN_EMAILS=admin@example.org
+=======
+ADMIN_EMAILS=administrador@uaemex.mx
+>>>>>>> origin/main
 AUDITOR_EMAILS=auditor@example.org
 SIGN_SERVER_WORKER=PDFSigner
 MAX_UPLOAD_BYTES=26214400

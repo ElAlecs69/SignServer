@@ -34,5 +34,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
+<<<<<<< HEAD
+=======
+    emptyOutDir: false,
+>>>>>>> origin/main
   },
 })

@@ -5,7 +5,11 @@ import Formats from './Formats'
 import { burst } from './motion'
 
 type User = { id: string; email: string; name: string; role: 'admin' | 'signer' | 'auditor' }
+<<<<<<< HEAD
 type Assignment = { id: string; name: string; status: string; sha256: string }
+=======
+type Assignment = { id: string; name: string; status: string; sha256: string; can_sign: boolean }
+>>>>>>> origin/main
 type Audit = {
   id: string
   actor_email: string
@@ -152,8 +156,11 @@ export default function App() {
   const [sendToAll, setSendToAll] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+<<<<<<< HEAD
   const [loginEmail, setLoginEmail] = useState('admin@demo.test')
   const [loginPassword, setLoginPassword] = useState('demo123')
+=======
+>>>>>>> origin/main
 
   // Vista activa: 'assigned' (flujo documental institucional) o 'direct' (pantalla original de firma/validación directa)
   const [view, setView] = useState<'assigned' | 'direct' | 'formats'>('direct')
@@ -227,10 +234,17 @@ export default function App() {
         const result = await api(`/api/documents/${document.id}/assign-bulk`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+<<<<<<< HEAD
           body: JSON.stringify({ all_signers: true }),
         })
         setMessage(
           `Documento enviado a ${result.assigned} firmante(s).` +
+=======
+          body: JSON.stringify({ all_users: true }),
+        })
+        setMessage(
+          `Documento enviado a ${result.assigned} usuario(s).` +
+>>>>>>> origin/main
             (result.skipped.length ? ` (${result.skipped.length} ya lo tenían asignado)` : ''),
         )
       } else {
@@ -484,6 +498,7 @@ export default function App() {
             <LoginSeal />
           </div>
           <h1 className="font-display text-3xl text-parchment">SignServer</h1>
+<<<<<<< HEAD
           <p className="mt-3 text-parchment-muted">Login de pruebas · firma y trazabilidad documental</p>
           <form method="get" action="/auth/login" className="mt-8 grid gap-3 text-left">
             <label className="grid gap-2 text-sm text-parchment-muted">
@@ -514,6 +529,12 @@ export default function App() {
               Entrar
             </button>
           </form>
+=======
+          <p className="mt-3 text-parchment-muted">Acceso institucional UAEMéx</p>
+          <a href="/ngrok/login?redirect_path=/" className="btn btn-seal mt-8 inline-block rounded-lg px-5 py-3 font-medium">
+            Continuar con Microsoft
+          </a>
+>>>>>>> origin/main
         </section>
       </main>
     )
@@ -584,7 +605,11 @@ export default function App() {
             )}
 
             <button
+<<<<<<< HEAD
               onClick={() => api('/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } }).then(() => location.reload())}
+=======
+              onClick={() => api('/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } }).then(() => { location.href = '/ngrok/logout' })}
+>>>>>>> origin/main
               className="btn btn-ghost rounded-lg px-4 py-2 text-sm"
             >
               Cerrar sesión
@@ -986,10 +1011,17 @@ export default function App() {
                     className="field rounded-lg border border-ink-line bg-ink-raised p-3 disabled:opacity-40"
                     required={!sendToAll}
                   >
+<<<<<<< HEAD
                     <option value="">Selecciona firmante</option>
                     {users.map((item) => (
                       <option key={item.id} value={item.email}>
                         {item.name || item.email}
+=======
+                    <option value="">Selecciona usuario</option>
+                    {users.map((item) => (
+                      <option key={item.id} value={item.email} disabled={item.role === 'auditor'}>
+                        {item.name && item.name !== item.email ? `${item.name} — ` : ''}{item.email} ({item.role === 'admin' ? 'admin' : item.role === 'auditor' ? 'auditor, solo consulta' : 'alumno'})
+>>>>>>> origin/main
                       </option>
                     ))}
                   </select>
@@ -1006,7 +1038,11 @@ export default function App() {
                       onChange={(event) => setSendToAll(event.target.checked)}
                       className="h-4 w-4 rounded border-ink-line accent-seal"
                     />
+<<<<<<< HEAD
                     Enviar en masa a todos los firmantes registrados (en vez de elegir uno solo)
+=======
+                    Enviar en masa a todos los administradores y alumnos registrados (en vez de elegir uno solo)
+>>>>>>> origin/main
                   </label>
                 </form>
               </section>
@@ -1014,7 +1050,11 @@ export default function App() {
 
             <section className="mt-8 spot reveal rounded-2xl border border-ink-line bg-ink-surface p-6 shadow-lg">
               <h2 className="font-display text-2xl">
+<<<<<<< HEAD
                 {user.role === 'signer' ? 'Mis documentos' : 'Documentos asignados'}
+=======
+                {user.role === 'signer' || assignments.some((item) => item.can_sign) ? 'Mis documentos asignados' : 'Documentos asignados'}
+>>>>>>> origin/main
               </h2>
               <div className="mt-5 divide-y divide-ink-line">
                 {assignments.length === 0 ? (
@@ -1028,7 +1068,11 @@ export default function App() {
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-sm text-parchment-muted">{item.status}</span>
+<<<<<<< HEAD
                         {user.role === 'signer' && item.status === 'pending' && (
+=======
+                        {item.can_sign && item.status === 'pending' && (
+>>>>>>> origin/main
                           <button
                             disabled={busy}
                             onClick={() => sign(item.id)}

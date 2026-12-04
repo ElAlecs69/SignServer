@@ -3,7 +3,11 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+<<<<<<< HEAD
 COPY main.py .
+=======
+COPY main.py auth_policy.py ./
+>>>>>>> origin/main
 
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /data/documents \

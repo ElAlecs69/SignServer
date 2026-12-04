@@ -335,7 +335,10 @@ npm run build    # genera dist/
 ### 6.2 Despliegue manual (sin CI/CD)
 ```powershell
 npm run build
+<<<<<<< HEAD
 podman exec signserver-web sh -c "rm -rf /usr/share/nginx/html/assets/*"
+=======
+>>>>>>> origin/main
 podman cp dist/. signserver-web:/usr/share/nginx/html
 podman exec signserver-web nginx -s reload
 ```
@@ -383,7 +386,10 @@ jobs:
 
       - name: Publicar en el volumen de nginx
         run: |
+<<<<<<< HEAD
           podman exec signserver-web sh -c "rm -rf /usr/share/nginx/html/assets/*"
+=======
+>>>>>>> origin/main
           podman cp dist/. signserver-web:/usr/share/nginx/html
           podman exec signserver-web nginx -s reload
 ```

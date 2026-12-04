@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ﻿certs/
 keystores_backup/
 *.key
@@ -27,3 +28,6 @@ tsconfig.tsbuildinfo
 tsconfig.node.tsbuildinfo
 vite.config.js
 vite.config.d.ts
+=======
+﻿
+>>>>>>> origin/main

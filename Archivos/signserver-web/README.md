@@ -41,6 +41,7 @@ Desde aquí, cada cambio que hagas es: editar código → `git commit` →
 `git push`. El repo queda como única fuente de verdad — se acabó copiar
 archivos sueltos con `podman cp` a mano.
 
+<<<<<<< HEAD
 ## 4. Sincronizacion automatica al servidor (CI/CD)
 
 Como tu servidor vive en una red privada (`172.18.117.229`, dentro de WSL2),
@@ -66,6 +67,38 @@ Desde ese momento: cada `git push` a `main` dispara el workflow, que compila
 el proyecto y copia `dist/` directo al contenedor `signserver-web`
 (`podman cp` + `nginx -s reload`) — sin que tengas que tocar la terminal del
 servidor de nuevo.
+=======
+## 4. Despliegue automatico a Rocky Linux
+
+El workflow `.github/workflows/main.yml` corre al hacer push a `main` cuando
+cambian `docker-compose.yml`, el backend `document-api` o el frontend. Compila
+el frontend y actualiza la API y el `dist` del despliegue existente en
+`/home/thelma/SignServer-main`. No copia `Datos.env`: ese archivo debe existir
+solo en el servidor.
+
+Registra un runner self-hosted en el mismo Rocky donde corre Podman:
+
+1. En GitHub abre `ElAlecs69/SignServer` → `Settings` → `Actions` → `Runners`
+   → `New self-hosted runner` y selecciona Linux x64.
+2. Sigue los comandos de descarga y extracción que muestra GitHub en Rocky.
+   En la configuración usa la URL del repositorio y el token temporal que
+   proporciona GitHub; no publiques ni compartas ese token.
+3. Agrega la etiqueta `signserver`, requerida por el workflow, y ejecuta el
+   runner bajo el usuario `thelma`, el mismo dueño del Podman rootless:
+   ```bash
+   ./config.sh --url https://github.com/ElAlecs69/SignServer --token TOKEN_TEMPORAL --labels signserver
+   sudo ./svc.sh install thelma
+   sudo ./svc.sh start
+   ```
+   Sustituye `TOKEN_TEMPORAL` por el valor mostrado en la pantalla de GitHub.
+4. Comprueba en esa pantalla que el runner aparezca `Idle`. Haz push a `main`
+   y revisa `Actions` para confirmar que el job termine correctamente.
+
+El usuario `thelma` debe poder ejecutar `podman compose`, `podman exec` y
+`npm` sin `sudo`; el job utiliza la sesión rootless de ese usuario. Restringe
+los pushes a `main` a colaboradores de confianza: un runner self-hosted ejecuta
+el código del repositorio en el servidor.
+>>>>>>> origin/main
 
 ### Alternativa más simple (sin GitHub Actions)
 

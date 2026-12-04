@@ -30,6 +30,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+<<<<<<< HEAD
 import time
 from collections import defaultdict, deque
 from typing import Optional
@@ -37,11 +38,18 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+=======
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+>>>>>>> origin/main
 from pydantic import BaseModel
 
 app = FastAPI(title="SignServer - Servicio de validación", version="1.0.0")
 
 TRUST_CA_FILE = os.getenv("TRUST_CA_FILE", "/etc/signserver/trust/trust-chain.pem")
+<<<<<<< HEAD
 MAX_FILE_BYTES = int(os.getenv("MAX_FILE_BYTES", 100 * 1024 * 1024))
 MAX_BASE64_CHARS = int(os.getenv("MAX_BASE64_CHARS", MAX_FILE_BYTES * 4 // 3 + 8))
 MAX_REQUESTS_PER_MINUTE = int(os.getenv("MAX_REQUESTS_PER_MINUTE", 60))
@@ -89,6 +97,20 @@ async def limit_requests(request: Request, call_next):
     return await call_next(request)
 
 
+=======
+
+# El frontend ya vive detrás del mismo nginx (mismo origen vía /validate/),
+# pero se deja CORS abierto por si se consume desde otro lado durante
+# desarrollo local (npm run dev).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+>>>>>>> origin/main
 class ValidateRequest(BaseModel):
     data: str  # contenido del archivo en base64
     filename: Optional[str] = None
@@ -108,6 +130,7 @@ def run(cmd: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
 
 
 def save_temp(data_b64: str, suffix: str) -> str:
+<<<<<<< HEAD
     if not data_b64:
         raise HTTPException(400, "El campo 'data' no puede estar vacío.")
     if len(data_b64) > MAX_BASE64_CHARS:
@@ -115,15 +138,20 @@ def save_temp(data_b64: str, suffix: str) -> str:
             413,
             f"El campo 'data' excede el límite permitido ({MAX_BASE64_CHARS} caracteres base64).",
         )
+=======
+>>>>>>> origin/main
     try:
         raw = base64.b64decode(data_b64, validate=True)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, f"El campo 'data' no es base64 válido: {exc}") from exc
+<<<<<<< HEAD
     if len(raw) > MAX_FILE_BYTES:
         raise HTTPException(
             413,
             f"El documento supera el tamaño máximo permitido ({MAX_FILE_BYTES} bytes).",
         )
+=======
+>>>>>>> origin/main
     fd, path = tempfile.mkstemp(suffix=suffix)
     with os.fdopen(fd, "wb") as f:
         f.write(raw)

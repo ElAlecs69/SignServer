@@ -1,5 +1,8 @@
 import base64
+<<<<<<< HEAD
 import logging
+=======
+>>>>>>> origin/main
 import hashlib
 import io
 import os
@@ -14,18 +17,31 @@ from urllib.parse import urlparse
 import clamd
 import httpx
 from pypdf import PdfReader, PdfWriter
+<<<<<<< HEAD
 from authlib.integrations.starlette_client import OAuth
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse, RedirectResponse
+=======
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+>>>>>>> origin/main
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+<<<<<<< HEAD
 from pydantic import BaseModel
+=======
+from pydantic import BaseModel, Field
+>>>>>>> origin/main
 from sqlalchemy import DateTime, ForeignKey, String, Text, create_engine, func, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 from sqlalchemy.engine import URL
 from starlette.middleware.sessions import SessionMiddleware
+<<<<<<< HEAD
+=======
+from auth_policy import is_allowed_institutional_email
+>>>>>>> origin/main
 
 def _build_database_url():
     """DATABASE_URL explícita, o se arma con BUSINESS_DB_* (Datos.env); URL.create escapa caracteres especiales."""
@@ -55,6 +71,7 @@ DOCUMENT_INTELLIGENCE_KEY = os.getenv("DOCUMENT_INTELLIGENCE_KEY", "")
 DOCUMENT_INTELLIGENCE_API_VERSION = "2023-07-31"
 SESSION_SECRET = os.environ["SESSION_SECRET"]
 SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+<<<<<<< HEAD
 OIDC_CLIENT_ID = os.environ["OIDC_CLIENT_ID"]
 OIDC_CLIENT_SECRET = os.environ["OIDC_CLIENT_SECRET"]
 OIDC_SERVER_METADATA_URL = os.environ["OIDC_SERVER_METADATA_URL"]
@@ -80,6 +97,14 @@ def guess_demo_role(email: str) -> str:
     if local_part.startswith("audit"):
         return "auditor"
     return os.getenv("DEFAULT_NEW_USER_ROLE", "signer")
+=======
+NGROK_AUTH_EMAIL_HEADER = os.getenv("NGROK_AUTH_EMAIL_HEADER", "x-signserver-authenticated-email").lower()
+ALLOWED_EMAIL_DOMAINS = tuple(
+    domain.strip().lower().lstrip("@")
+    for domain in os.getenv("ALLOWED_EMAIL_DOMAINS", "alumno.uaemex.mx,uaemex.mx").split(",")
+    if domain.strip()
+)
+>>>>>>> origin/main
 
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
@@ -236,6 +261,7 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, max_age=900, same_site="lax", https_only=SESSION_COOKIE_SECURE)
 app.add_middleware(CORSMiddleware, allow_origins=[], allow_credentials=True)
 
+<<<<<<< HEAD
 oauth = OAuth()
 oauth.register(
     name="entra",
@@ -246,18 +272,54 @@ oauth.register(
 )
 
 
+=======
+>>>>>>> origin/main
 def db_session():
     with SessionLocal() as db:
         yield db
 
 
 def current_user(request: Request, db: Session = Depends(db_session)) -> User:
+<<<<<<< HEAD
     identity = request.session.get("identity")
     if not identity:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Autenticacion requerida")
     user = db.scalar(select(User).where(User.oidc_sub == identity["sub"]))
     if not user:
         raise HTTPException(status_code=403, detail="Usuario no aprovisionado")
+=======
+    email = request.headers.get(NGROK_AUTH_EMAIL_HEADER, "").strip().lower()
+    if not is_allowed_institutional_email(email, ALLOWED_EMAIL_DOMAINS):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Autenticacion institucional requerida")
+
+    admins = {item.strip().lower() for item in os.getenv("ADMIN_EMAILS", "").split(",") if item.strip()}
+    auditors = {item.strip().lower() for item in os.getenv("AUDITOR_EMAILS", "").split(",") if item.strip()}
+    domain = email.rsplit("@", 1)[1]
+    role = (
+        "admin" if domain == "uaemex.mx" or email in admins
+        else "auditor" if email in auditors
+        else os.getenv("DEFAULT_NEW_USER_ROLE", "signer")
+    )
+    identity_sub = f"ngrok:{email}"
+    user = db.scalar(select(User).where(User.oidc_sub == identity_sub))
+    if not user:
+        user = User(oidc_sub=identity_sub, email=email, display_name=email.split("@", 1)[0], role=role)
+        db.add(user)
+        db.flush()
+    elif user.role != role:
+        user.role = role
+        db.flush()
+        db.commit()
+
+    previous_identity = request.session.get("identity")
+    if previous_identity != {"sub": identity_sub}:
+        audit(db, user, "auth.login.success", request, details=f"method=ngrok;role={user.role}")
+        db.commit()
+        request.session["identity"] = {"sub": identity_sub}
+        request.session["csrf"] = secrets.token_urlsafe(32)
+    else:
+        request.session.setdefault("csrf", secrets.token_urlsafe(32))
+>>>>>>> origin/main
     return user
 
 
@@ -357,6 +419,7 @@ def health():
     return {"status": "ok"}
 
 
+<<<<<<< HEAD
 @app.api_route("/auth/login", methods=["GET", "POST"])
 @limiter.limit("10/minute")
 async def login(request: Request):
@@ -434,6 +497,8 @@ async def auth_callback(request: Request, db: Session = Depends(db_session)):
     return RedirectResponse("/")
 
 
+=======
+>>>>>>> origin/main
 @app.get("/api/csrf")
 def csrf(request: Request, user: User = Depends(current_user)):
     request.session.setdefault("csrf", secrets.token_urlsafe(32))
@@ -604,8 +669,14 @@ class AssignmentRequest(BaseModel):
 
 
 class BulkAssignmentRequest(BaseModel):
+<<<<<<< HEAD
     signer_emails: list[str] = []
     all_signers: bool = False
+=======
+    signer_emails: list[str] = Field(default_factory=list)
+    all_signers: bool = False
+    all_users: bool = False
+>>>>>>> origin/main
 
 
 # Listas blancas para el modo de "firma directa / validación directa": el frontend
@@ -708,7 +779,15 @@ def me(user: User = Depends(current_user)):
 
 @app.get("/api/users")
 def users(_admin: User = Depends(require_role("admin")), db: Session = Depends(db_session)):
+<<<<<<< HEAD
     return [{"id": str(user.id), "email": user.email, "name": user.display_name} for user in db.scalars(select(User).where(User.role == "signer").order_by(User.email)).all()]
+=======
+    recipients = db.scalars(select(User).order_by(User.email)).all()
+    return [
+        {"id": str(user.id), "email": user.email, "name": user.display_name, "role": user.role}
+        for user in recipients
+    ]
+>>>>>>> origin/main
 
 
 @app.post("/api/documents")
@@ -749,21 +828,34 @@ async def upload_document(request: Request, file: Annotated[UploadFile, File(...
 @limiter.limit("30/minute")
 def assign_document(document_id: uuid.UUID, payload: AssignmentRequest, request: Request, _csrf=Depends(require_csrf), admin: User = Depends(require_role("admin")), db: Session = Depends(db_session)):
     document = db.get(Document, document_id)
+<<<<<<< HEAD
     signer = db.scalar(select(User).where(User.email == payload.signer_email))
     if not document or document.deleted_at or not signer or signer.role != "signer":
+=======
+    recipient = db.scalar(select(User).where(User.email == payload.signer_email))
+    if not document or document.deleted_at or not recipient or recipient.role not in {"admin", "signer"}:
+>>>>>>> origin/main
         audit(db, admin, "document.assign.failed", request, document_id if document else None, f"signer={payload.signer_email};reason=not_found", status="FAILED")
         db.commit()
         raise HTTPException(404, "Documento o firmante no encontrado")
     source_ip = request.client.host if request.client else "unknown"
     assignment = Assignment(
         document_id=document.id,
+<<<<<<< HEAD
         signer_id=signer.id,
+=======
+        signer_id=recipient.id,
+>>>>>>> origin/main
         assigned_by_user_id=admin.id,
         assigned_from_ip=source_ip,
     )
     db.add(assignment)
     db.flush()
+<<<<<<< HEAD
     audit(db, admin, "document.assigned", request, document.id, f"signer={signer.email};file={document.original_name};size_bytes={document.size_bytes};ip={source_ip}")
+=======
+    audit(db, admin, "document.assigned", request, document.id, f"signer={recipient.email};file={document.original_name};size_bytes={document.size_bytes};ip={source_ip}")
+>>>>>>> origin/main
     db.commit()
     return {"assignment_id": str(assignment.id), "status": assignment.status}
 
@@ -771,25 +863,49 @@ def assign_document(document_id: uuid.UUID, payload: AssignmentRequest, request:
 @app.post("/api/documents/{document_id}/assign-bulk")
 @limiter.limit("10/minute")
 def assign_document_bulk(document_id: uuid.UUID, payload: BulkAssignmentRequest, request: Request, _csrf=Depends(require_csrf), admin: User = Depends(require_role("admin")), db: Session = Depends(db_session)):
+<<<<<<< HEAD
     """Asigna un mismo documento a varios firmantes de una sola vez ("enviar en masa")."""
+=======
+    """Asigna un mismo documento a varios administradores o alumnos."""
+>>>>>>> origin/main
     document = db.get(Document, document_id)
     if not document or document.deleted_at:
         audit(db, admin, "document.assign.failed", request, document_id, "reason=document_not_found;modo=masivo", status="FAILED")
         db.commit()
         raise HTTPException(404, "Documento no encontrado")
 
+<<<<<<< HEAD
     if payload.all_signers:
+=======
+    if payload.all_users:
+        signers = db.scalars(select(User).where(User.role.in_(("admin", "signer")))).all()
+    elif payload.all_signers:
+>>>>>>> origin/main
         signers = db.scalars(select(User).where(User.role == "signer")).all()
     else:
         emails = {email.strip().lower() for email in payload.signer_emails if email.strip()}
         if not emails:
+<<<<<<< HEAD
             raise HTTPException(400, "Indica al menos un firmante o marca 'todos'")
         signers = db.scalars(select(User).where(User.role == "signer", func.lower(User.email).in_(emails))).all()
+=======
+            raise HTTPException(400, "Indica al menos un usuario o marca 'todos'")
+        signers = db.scalars(
+            select(User).where(
+                User.role.in_(("admin", "signer")),
+                func.lower(User.email).in_(emails),
+            )
+        ).all()
+>>>>>>> origin/main
 
     if not signers:
         audit(db, admin, "document.assign.failed", request, document.id, "reason=no_signers_found;modo=masivo", status="FAILED")
         db.commit()
+<<<<<<< HEAD
         raise HTTPException(404, "No se encontraron firmantes válidos")
+=======
+        raise HTTPException(404, "No se encontraron usuarios válidos")
+>>>>>>> origin/main
 
     # Evita duplicar una asignación ya existente (pendiente o firmada) para el mismo par documento/firmante.
     already_assigned = {
@@ -827,12 +943,30 @@ def assignments(user: User = Depends(current_user), db: Session = Depends(db_ses
     if user.role == "signer":
         query = query.where(Assignment.signer_id == user.id)
     rows = db.execute(query.order_by(Assignment.assigned_at.desc())).all()
+<<<<<<< HEAD
     return [{"id": str(a.id), "document_id": str(d.id), "name": d.original_name, "status": a.status, "sha256": d.sha256} for a, d in rows]
+=======
+    return [
+        {
+            "id": str(a.id),
+            "document_id": str(d.id),
+            "name": d.original_name,
+            "status": a.status,
+            "sha256": d.sha256,
+            "can_sign": user.role in {"admin", "signer"} and a.signer_id == user.id,
+        }
+        for a, d in rows
+    ]
+>>>>>>> origin/main
 
 
 @app.post("/api/assignments/{assignment_id}/sign")
 @limiter.limit("10/minute")
+<<<<<<< HEAD
 async def sign_assignment(assignment_id: uuid.UUID, request: Request, _csrf=Depends(require_csrf), user: User = Depends(require_role("signer")), db: Session = Depends(db_session)):
+=======
+async def sign_assignment(assignment_id: uuid.UUID, request: Request, _csrf=Depends(require_csrf), user: User = Depends(require_role("admin", "signer")), db: Session = Depends(db_session)):
+>>>>>>> origin/main
     assignment = db.get(Assignment, assignment_id)
     if not assignment or assignment.signer_id != user.id or assignment.status != "pending":
         audit(db, user, "document.sign.failed", request, assignment.document_id if assignment else None, "reason=assignment_not_available", status="FAILED")
@@ -943,6 +1077,7 @@ async def direct_sign(payload: DirectSignRequest, request: Request, _csrf=Depend
         raise HTTPException(400, "El campo 'data' no es base64 válido") from exc
     original_sha256 = hashlib.sha256(raw).hexdigest()
 
+<<<<<<< HEAD
     try:
         async with httpx.AsyncClient(timeout=120, verify=False) as client:
             response = await client.post(
@@ -954,6 +1089,13 @@ async def direct_sign(payload: DirectSignRequest, request: Request, _csrf=Depend
         audit(db, user, "document.sign.failed", request, details=f"modo=directo;worker={payload.worker};filename={payload.filename};sha256={original_sha256};error={type(exc).__name__}: {exc}", status="FAILED")
         db.commit()
         raise HTTPException(502, f"No se pudo contactar a SignServer ({type(exc).__name__}). Revisa que signserver-app esté arriba.") from exc
+=======
+    async with httpx.AsyncClient(timeout=120, verify=False) as client:
+        response = await client.post(
+            f"{SIGN_SERVER_URL}/rest/v1/workers/{payload.worker}/process",
+            json={"data": payload.data, "encoding": "BASE64"},
+        )
+>>>>>>> origin/main
 
     if response.status_code >= 400:
         error_body = response.text[:500]
@@ -966,6 +1108,7 @@ async def direct_sign(payload: DirectSignRequest, request: Request, _csrf=Depend
             event = "document.sign.failed"
         audit(db, user, event, request, details=f"modo=directo;worker={payload.worker};filename={payload.filename};sha256={original_sha256};http_status={response.status_code};error={error_body}", status="FAILED")
         db.commit()
+<<<<<<< HEAD
         raise HTTPException(502, f"SignServer no pudo firmar el documento (HTTP {response.status_code}): {error_body[:200]}")
 
     try:
@@ -974,6 +1117,11 @@ async def direct_sign(payload: DirectSignRequest, request: Request, _csrf=Depend
     except Exception as exc:
         logging.getLogger("uvicorn.error").exception("direct_sign: respuesta inesperada: %s", response.text[:300])
         raise HTTPException(502, f"Respuesta inesperada de SignServer: {response.text[:200]}") from exc
+=======
+        raise HTTPException(502, "SignServer no pudo firmar el documento")
+
+    signed_b64 = response.json()["data"]
+>>>>>>> origin/main
     signed_sha256 = hashlib.sha256(base64.b64decode(signed_b64, validate=True)).hexdigest()
     audit(db, user, "document.signed", request, details=f"modo=directo;worker={payload.worker};filename={payload.filename};sha256_original={original_sha256};sha256_firmado={signed_sha256}")
     db.commit()
