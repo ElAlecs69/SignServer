@@ -1,0 +1,70 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas unitarias (API)
+        run: |
+          pip install pytest
+          pytest services/document-api/tests -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/web/package-lock.json
+      - name: Compilar frontend (tsc + vite)
+        working-directory: services/web
+        run: |
+          npm ci
+          npm run build
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar compose con .env.example
+        run: |
+          cp .env.example .env
+          docker compose config -q
+      - name: Construir imágenes de todos los servicios
+        run: docker compose build
+
+  publish:
+    # Entrega continua: publica imágenes versionadas por commit en GHCR (solo desde main).
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [document-api, validate-service, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/${{ matrix.service }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/signserver-${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/signserver-${{ matrix.service }}:latest

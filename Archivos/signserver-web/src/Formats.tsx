@@ -35,12 +35,14 @@ type DateSegmentDefinition = {
   x: number
   y: number
   width: number
+  yearDigits?: number
 }
 type HtmlDateSegment = Omit<DateSegmentDefinition, 'pageIndex'>
 type HtmlChoicePosition = { value: string; label: string; x: number; y: number; width: number }
 type HtmlFieldDefinition = {
   id: string
   label: string
+  caption?: string
   pageIndex: number
   x: number
   y: number
@@ -92,7 +94,9 @@ type HtmlFieldProfile = Omit<HtmlFieldDefinition, 'x' | 'y' | 'width'> & {
   y?: number
   width?: number
   anchor?: RegExp
+  placeholder?: RegExp
   maxWidth?: number
+  baselineOffset?: number
 }
 type RoleMark = {
   role: CommitteeRole
@@ -146,11 +150,46 @@ const READ_ONLY_FORMATS = new Set([
   'RUBRICA EVAL PROTOCOLO.pdf',
 ])
 
+const WEEKLY_SCHEDULE_DAYS = [
+  { id: 'monday', label: 'Lunes', x: 163, width: 58 },
+  { id: 'tuesday', label: 'Martes', x: 221, width: 63 },
+  { id: 'wednesday', label: 'Miércoles', x: 284, width: 71 },
+  { id: 'thursday', label: 'Jueves', x: 355, width: 64 },
+  { id: 'friday', label: 'Viernes', x: 419, width: 64 },
+  { id: 'saturday', label: 'Sábado', x: 483, width: 64 },
+] as const
+const WEEKLY_SCHEDULE_SLOTS = [
+  { start: '08:00', end: '09:00', y: 514.32 },
+  { start: '09:00', end: '10:00', y: 499.68 },
+  { start: '10:00', end: '11:00', y: 485.04 },
+  { start: '11:00', end: '12:00', y: 470.4 },
+  { start: '12:00', end: '13:00', y: 455.76 },
+  { start: '13:00', end: '14:00', y: 441.12 },
+  { start: '14:00', end: '15:00', y: 426.48 },
+  { start: '15:00', end: '16:00', y: 411.84 },
+  { start: '16:00', end: '17:00', y: 397.2 },
+  { start: '17:00', end: '18:00', y: 382.8 },
+] as const
+
+function buildWeeklyScheduleFields(): HtmlFieldProfile[] {
+  return WEEKLY_SCHEDULE_SLOTS.flatMap((slot) =>
+    WEEKLY_SCHEDULE_DAYS.map((day) => ({
+      id: `weekly-plan-${day.id}-${slot.start}`,
+      label: `${day.label}, ${slot.start}-${slot.end}`,
+      pageIndex: 0,
+      x: day.x,
+      y: slot.y,
+      width: day.width,
+      height: 14,
+    })),
+  )
+}
+
 const FIELD_PROFILES: Record<string, HtmlFieldProfile[]> = {
   'Evaluacion_Desempeno_CONACYT_.pdf': [
-    { id: 'becario-paterno', label: 'Apellido paterno del becario', pageIndex: 0, x: 64, y: 670, width: 90, height: 17 },
-    { id: 'becario-materno', label: 'Apellido materno del becario', pageIndex: 0, x: 163, y: 670, width: 100, height: 17 },
-    { id: 'becario-nombres', label: 'Nombre(s) del becario', pageIndex: 0, x: 276, y: 670, width: 125, height: 17 },
+    { id: 'becario-paterno', label: 'Apellido paterno del becario', pageIndex: 0, x: 64, y: 668.4, width: 90, height: 17 },
+    { id: 'becario-materno', label: 'Apellido materno del becario', pageIndex: 0, x: 163, y: 668.4, width: 100, height: 17 },
+    { id: 'becario-nombres', label: 'Nombre(s) del becario', pageIndex: 0, x: 276, y: 668.4, width: 125, height: 17 },
     { id: 'asesor', label: 'Nombre del asesor', pageIndex: 0, anchor: /Nombre del Asesor/i, maxWidth: 390, height: 17 },
     { id: 'tesis', label: 'Nombre de la tesis', pageIndex: 0, anchor: /Nombre de la tesis/i, maxWidth: 390, height: 17 },
     {
@@ -226,20 +265,20 @@ const FIELD_PROFILES: Record<string, HtmlFieldProfile[]> = {
         { value: 'unsatisfactory', label: 'No satisfactorio / no es seguro', x: 465.12, y: 432.72, width: 74.16 },
       ],
     },
-    { id: 'comentarios', label: 'Comentarios sobre la evaluación', pageIndex: 0, x: 64, y: 315, width: 468, height: 74, multiline: true },
-    { id: 'avance', label: 'Porcentaje de avance de la tesis', pageIndex: 0, x: 285, y: 292, width: 65, height: 17 },
+    { id: 'comentarios', label: 'Comentarios sobre la evaluación', pageIndex: 0, x: 64, y: 350, width: 468, height: 45, multiline: true },
+    { id: 'avance', label: 'Porcentaje de avance de la tesis', pageIndex: 0, x: 291.4, y: 298.32, width: 28, height: 17 },
     {
       id: 'fecha-evaluacion',
       label: 'Fecha de evaluación',
       pageIndex: 0,
       x: 168,
-      y: 117.6,
-      width: 91,
+      y: 114.6,
+      width: 84,
       height: 17,
       dateSegments: [
-        { part: 'day', x: 168, y: 117.6, width: 22 },
-        { part: 'month', x: 197, y: 117.6, width: 28 },
-        { part: 'year', x: 229, y: 117.6, width: 32 },
+        { part: 'day', x: 168.1, y: 117.6, width: 16.68 },
+        { part: 'month', x: 184.78, y: 117.6, width: 38.92 },
+        { part: 'year', x: 223.7, y: 117.6, width: 27.86 },
       ],
     },
   ],
@@ -256,7 +295,7 @@ const FIELD_PROFILES: Record<string, HtmlFieldProfile[]> = {
   'formato solicitud registro protocolo tesis 2025 Orientacion Investigacion Doctorado.pdf': [
     { id: 'dea', label: 'Registro D.E.A.', pageIndex: 0, anchor: /Registro D\.E\.A\./i, maxWidth: 130, height: 17 },
     { id: 'student', label: 'Nombre del alumno', pageIndex: 0, anchor: /Nombre del alumno/i, maxWidth: 420, height: 17 },
-    { id: 'entry-date', label: 'Fecha de ingreso', pageIndex: 0, anchor: /Fecha de ingreso/i, maxWidth: 115, height: 17 },
+    { id: 'entry-date', label: 'Fecha de ingreso', pageIndex: 0, anchor: /Fecha de ingreso/i, maxWidth: 115, height: 17, baselineOffset: -3 },
     { id: 'study-duration', label: 'Duración del plan de estudios en años', pageIndex: 0, anchor: /Duración del Plan de estudios/i, maxWidth: 70, height: 17 },
     { id: 'email', label: 'Email', pageIndex: 0, anchor: /Email/i, maxWidth: 450, height: 17 },
     { id: 'program', label: 'Nombre del programa académico', pageIndex: 0, anchor: /Nombre del programa académico/i, maxWidth: 380, height: 17 },
@@ -265,68 +304,140 @@ const FIELD_PROFILES: Record<string, HtmlFieldProfile[]> = {
     { id: 'co-director', label: 'Nombre del codirector', pageIndex: 0, x: 125, y: 271, width: 115, height: 17 },
     { id: 'tutor', label: 'Nombre del tutor', pageIndex: 0, x: 125, y: 230, width: 115, height: 17 },
     { id: 'research-registration', label: 'Número de registro del proyecto de investigación', pageIndex: 0, anchor: /Número de registro del proyecto de investigación/i, maxWidth: 540, height: 17 },
-    { id: 'funding-other', label: 'Otro financiamiento', pageIndex: 0, x: 250, y: 145, width: 180, height: 17 },
-    { id: 'products', label: 'Tres principales productos académicos del comité tutorial', pageIndex: 1, x: 60, y: 390, width: 490, height: 190, multiline: true },
-    { id: 'student-signature-name', label: 'Nombre del alumno', pageIndex: 1, x: 88, y: 357, width: 110, height: 17 },
-    { id: 'tutor-signature-name', label: 'Nombre del tutor académico', pageIndex: 1, x: 322, y: 357, width: 190, height: 17 },
-    { id: 'coordinator-name', label: 'Nombre del coordinador del programa', pageIndex: 1, x: 205, y: 248, width: 230, height: 17 },
+    { id: 'funding-other', label: 'Otro financiamiento', pageIndex: 0, anchor: /Otro/i, maxWidth: 160, height: 17 },
+    { id: 'product-1-type', label: 'Producto 1 — tipo', pageIndex: 1, x: 54, y: 565, width: 155, height: 17 },
+    { id: 'product-1-title', label: 'Producto 1 — título', pageIndex: 1, x: 208, y: 565, width: 155, height: 17 },
+    { id: 'product-1-link', label: 'Producto 1 — link o DOI', pageIndex: 1, x: 362, y: 565, width: 155, height: 17 },
+    { id: 'product-2-type', label: 'Producto 2 — tipo', pageIndex: 1, x: 54, y: 537, width: 155, height: 17 },
+    { id: 'product-2-title', label: 'Producto 2 — título', pageIndex: 1, x: 208, y: 537, width: 155, height: 17 },
+    { id: 'product-2-link', label: 'Producto 2 — link o DOI', pageIndex: 1, x: 362, y: 537, width: 155, height: 17 },
+    { id: 'product-3-type', label: 'Producto 3 — tipo', pageIndex: 1, x: 54, y: 510, width: 155, height: 17 },
+    { id: 'product-3-title', label: 'Producto 3 — título', pageIndex: 1, x: 208, y: 510, width: 155, height: 17 },
+    { id: 'product-3-link', label: 'Producto 3 — link o DOI', pageIndex: 1, x: 362, y: 510, width: 155, height: 17 },
+    { id: 'student-signature-name', label: 'Nombre del alumno', pageIndex: 1, x: 123.46, y: 372.56, width: 104.1, height: 17 },
+    { id: 'tutor-signature-name', label: 'Nombre del tutor académico', pageIndex: 1, x: 317.66, y: 372.56, width: 175.32, height: 17 },
+    { id: 'coordinator-name', label: 'Nombre del coordinador del programa', pageIndex: 1, x: 203.62, y: 265.04, width: 219.14, height: 17 },
     { id: 'schedule', label: 'Cronograma de actividades', pageIndex: 2, x: 55, y: 185, width: 500, height: 415, multiline: true },
   ],
   'Formato Solocitud Registro Protocolo.pdf': [
     { id: 'dea', label: 'Registro D.E.A.', pageIndex: 0, anchor: /Registro D\.E\.A\./i, maxWidth: 130, height: 17 },
     { id: 'student', label: 'Nombre del alumno', pageIndex: 0, anchor: /Nombre del alumno/i, maxWidth: 420, height: 17 },
-    { id: 'entry-date', label: 'Fecha de ingreso', pageIndex: 0, anchor: /Fecha de ingreso/i, maxWidth: 115, height: 17 },
+    { id: 'entry-date', label: 'Fecha de ingreso', pageIndex: 0, anchor: /Fecha de ingreso/i, maxWidth: 115, height: 17, baselineOffset: -3 },
     { id: 'study-duration', label: 'Duración del plan de estudios en años', pageIndex: 0, anchor: /Duración del Plan de estudios/i, maxWidth: 70, height: 17 },
     { id: 'email', label: 'Email', pageIndex: 0, anchor: /Email/i, maxWidth: 450, height: 17 },
     { id: 'program', label: 'Nombre del programa académico', pageIndex: 0, anchor: /Nombre del programa académico/i, maxWidth: 380, height: 17 },
     { id: 'thesis-title', label: 'Título de la tesis', pageIndex: 0, x: 150, y: 400, width: 400, height: 17 },
-    { id: 'keywords', label: 'Palabras clave de la tesis', pageIndex: 0, x: 230, y: 374, width: 320, height: 17 },
+    { id: 'keywords', label: 'Palabras clave de la tesis', pageIndex: 0, x: 230, y: 373.68, width: 320, height: 17 },
     { id: 'director', label: 'Nombre del director', pageIndex: 0, x: 150, y: 319, width: 115, height: 17 },
     { id: 'co-director', label: 'Nombre del codirector', pageIndex: 0, x: 150, y: 278, width: 115, height: 17 },
     { id: 'tutor', label: 'Nombre del tutor', pageIndex: 0, x: 150, y: 237, width: 115, height: 17 },
     { id: 'research-registration', label: 'Número de registro del proyecto de investigación', pageIndex: 0, anchor: /Número de registro del proyecto de investigación/i, maxWidth: 540, height: 17 },
-    { id: 'funding-other', label: 'Otro financiamiento', pageIndex: 0, x: 250, y: 152, width: 180, height: 17 },
-    { id: 'products', label: 'Tres principales productos académicos del comité tutorial', pageIndex: 1, x: 65, y: 405, width: 485, height: 185, multiline: true },
-    { id: 'student-signature-name', label: 'Nombre del alumno', pageIndex: 1, x: 70, y: 295, width: 110, height: 17 },
-    { id: 'director-signature-name', label: 'Nombre del director de tesis', pageIndex: 1, x: 320, y: 295, width: 190, height: 17 },
-    { id: 'coordinator-name', label: 'Nombre del coordinador del programa', pageIndex: 1, x: 180, y: 119, width: 230, height: 17 },
-    { id: 'schedule', label: 'Cronograma de actividades', pageIndex: 2, x: 65, y: 140, width: 490, height: 420, multiline: true },
+    { id: 'funding-other', label: 'Otro financiamiento', pageIndex: 0, anchor: /Otro/i, maxWidth: 160, height: 17 },
+    { id: 'product-1-type', label: 'Producto 1 — tipo', pageIndex: 1, x: 64, y: 460, width: 155, height: 17 },
+    { id: 'product-1-title', label: 'Producto 1 — título', pageIndex: 1, x: 218, y: 460, width: 155, height: 17 },
+    { id: 'product-1-link', label: 'Producto 1 — link o DOI', pageIndex: 1, x: 372, y: 460, width: 155, height: 17 },
+    { id: 'product-2-type', label: 'Producto 2 — tipo', pageIndex: 1, x: 64, y: 433, width: 155, height: 17 },
+    { id: 'product-2-title', label: 'Producto 2 — título', pageIndex: 1, x: 218, y: 433, width: 155, height: 17 },
+    { id: 'product-2-link', label: 'Producto 2 — link o DOI', pageIndex: 1, x: 372, y: 433, width: 155, height: 17 },
+    { id: 'product-3-type', label: 'Producto 3 — tipo', pageIndex: 1, x: 64, y: 405, width: 155, height: 17 },
+    { id: 'product-3-title', label: 'Producto 3 — título', pageIndex: 1, x: 218, y: 405, width: 155, height: 17 },
+    { id: 'product-3-link', label: 'Producto 3 — link o DOI', pageIndex: 1, x: 372, y: 405, width: 155, height: 17 },
+    { id: 'student-signature-name', label: 'Nombre del alumno', pageIndex: 1, x: 95.93, y: 294.8, width: 158.88, height: 17 },
+    { id: 'director-signature-name', label: 'Nombre del director de tesis', pageIndex: 1, x: 324.58, y: 294.8, width: 164.36, height: 17 },
+    { id: 'coordinator-name', label: 'Nombre del coordinador del programa', pageIndex: 1, x: 170.52, y: 120.32, width: 241.05, height: 17 },
+    { id: 'schedule', label: 'Cronograma de actividades', pageIndex: 2, x: 63, y: 80, width: 464, height: 450, multiline: true },
   ],
   'Formato_EvalProtocolo_P2022.pdf': [
-    { id: 'evaluation-date', label: 'Fecha de evaluación', pageIndex: 0, x: 315, y: 641, width: 160, height: 17, cover: true },
+    { id: 'evaluation-date', label: 'Fecha de evaluación', pageIndex: 0, x: 403, y: 647, width: 145, height: 17, cover: true },
     { id: 'student', label: 'Nombre del alumno o alumna', pageIndex: 0, anchor: /Nombre del Alumno\/Alumna/i, maxWidth: 400, height: 17 },
     { id: 'project', label: 'Título del proyecto', pageIndex: 0, anchor: /Título del Proyecto/i, maxWidth: 430, height: 17 },
-    { id: 'grade-antecedents', label: 'Calificación de antecedentes', pageIndex: 0, x: 510, y: 515, width: 35, height: 17 },
+    { id: 'grade-antecedents', label: 'Calificación de formato', pageIndex: 0, x: 510, y: 511.2, width: 35, height: 17 },
     { id: 'grade-objectives', label: 'Calificación de objetivos', pageIndex: 0, x: 510, y: 386, width: 35, height: 17 },
     { id: 'grade-hypothesis', label: 'Calificación de hipótesis', pageIndex: 0, x: 510, y: 358, width: 35, height: 17 },
     { id: 'grade-methodology', label: 'Calificación de metodología', pageIndex: 0, x: 510, y: 344, width: 35, height: 17 },
     { id: 'grade-schedule', label: 'Calificación de cronograma', pageIndex: 0, x: 510, y: 330, width: 35, height: 17 },
     { id: 'observations', label: 'Observaciones', pageIndex: 0, x: 95, y: 150, width: 450, height: 70, multiline: true },
-    { id: 'reviewer-name', label: 'Nombre del tutor o tutora', pageIndex: 1, x: 225, y: 610, width: 180, height: 17 },
-    { id: 'reviewer-signature', label: 'Firma del tutor o tutora', pageIndex: 1, x: 420, y: 610, width: 115, height: 17 },
+    { id: 'reviewer-name', label: 'Nombre del tutor o tutora', pageIndex: 1, x: 285, y: 553.44, width: 133, height: 17 },
+    { id: 'reviewer-signature', label: 'Firma del tutor o tutora', pageIndex: 1, x: 446.59, y: 553.44, width: 125, height: 17 },
   ],
   'INFORME DE ACTIVIDADES.pdf': [
-    { id: 'coordinator', label: 'Nombre del coordinador o coordinadora', pageIndex: 0, x: 92, y: 657, width: 300, height: 16, cover: true },
-    { id: 'semester', label: 'Semestre del informe', pageIndex: 0, x: 430, y: 583, width: 105, height: 16, cover: true },
-    { id: 'student-name', label: 'Nombre del alumno o alumna', pageIndex: 0, x: 157, y: 564, width: 220, height: 16, cover: true },
-    { id: 'cvu', label: 'Número de CVU CONACyT', pageIndex: 0, x: 350, y: 564, width: 65, height: 16, cover: true },
-    { id: 'lgac', label: 'Línea de generación y aplicación del conocimiento', pageIndex: 0, x: 300, y: 553, width: 180, height: 16, cover: true },
-    { id: 'period', label: 'Periodo de actividades', pageIndex: 0, x: 220, y: 542, width: 230, height: 16, cover: true },
-    { id: 'grades', label: 'Unidades de aprendizaje y calificaciones', pageIndex: 0, x: 95, y: 475, width: 450, height: 55, multiline: true },
-    { id: 'research-advance', label: 'Avance del proyecto de investigación y tesis', pageIndex: 0, x: 95, y: 315, width: 450, height: 100, multiline: true },
-    { id: 'comments', label: 'Comentarios del comité de tutores', pageIndex: 1, x: 95, y: 335, width: 450, height: 95, multiline: true },
-    { id: 'review-date', label: 'Fecha de revisión', pageIndex: 1, x: 95, y: 301, width: 350, height: 17 },
+    {
+      id: 'header-date',
+      label: 'Fecha del encabezado',
+      pageIndex: 0,
+      x: 362.49944,
+      y: 677.16,
+      width: 120.65024,
+      height: 17,
+      dateSegments: [
+        { part: 'day', x: 362.49944, y: 680.16, width: 20.85008 },
+        { part: 'month', x: 397.425296, y: 680.16, width: 40.924304 },
+        { part: 'year', x: 452.425376, y: 680.16, width: 30.724304 },
+      ],
+    },
+    { id: 'coordinator', label: 'Nombre del coordinador o coordinadora', pageIndex: 0, x: 92, y: 647, width: 300, height: 16, cover: true },
+    { id: 'semester', label: 'Semestre del informe', pageIndex: 0, x: 412.27, y: 583.68, width: 78, height: 16, cover: true },
+    { id: 'student-name', label: 'Nombre del alumno o alumna', pageIndex: 0, x: 160, y: 563, width: 128, height: 16, cover: true },
+    { id: 'cvu', label: 'Número de CVU CONACyT', pageIndex: 0, x: 381, y: 563, width: 36, height: 16, cover: true },
+    { id: 'lgac', label: 'Línea de generación y aplicación del conocimiento', pageIndex: 0, x: 312, y: 552.7, width: 83, height: 16, cover: true },
+    { id: 'period', label: 'Periodo de actividades', pageIndex: 0, x: 224.4, y: 542.4, width: 216.03, height: 16, cover: true },
+    { id: 'unit-1', label: 'Unidad de aprendizaje 1', pageIndex: 0, x: 121.92, y: 488.5, width: 311.28, height: 11 },
+    { id: 'unit-grade-1', label: 'Calificación final de unidad 1', pageIndex: 0, x: 433.68, y: 488.5, width: 105.84, height: 11 },
+    { id: 'unit-2', label: 'Unidad de aprendizaje 2', pageIndex: 0, x: 121.92, y: 477.5, width: 311.28, height: 11 },
+    { id: 'unit-grade-2', label: 'Calificación final de unidad 2', pageIndex: 0, x: 433.68, y: 477.5, width: 105.84, height: 11 },
+    {
+      id: 'research-advance',
+      label: 'Avance del proyecto de investigación y tesis',
+      caption: 'Avance del proyecto de investigación y tesis:',
+      pageIndex: 0,
+      x: 95,
+      y: 100,
+      width: 450,
+      height: 143,
+      multiline: true,
+    },
+    { id: 'comments', label: 'Comentarios del comité de tutores', pageIndex: 1, x: 95, y: 408.4, width: 450, height: 33, multiline: true },
+    { id: 'recommendations', label: 'Recomendaciones sugeridas', pageIndex: 1, x: 95, y: 334, width: 450, height: 44, multiline: true },
+    { id: 'review-date', label: 'Fecha de revisión', pageIndex: 1, x: 345, y: 313.8, width: 200, height: 17 },
+    {
+      id: 'approval-status',
+      label: 'Resolución del comité',
+      pageIndex: 1,
+      x: 132,
+      y: 284.52,
+      width: 164,
+      height: 17,
+      choices: [
+        { value: 'approved', label: 'Aprobado', x: 132, y: 284.52, width: 44.64 },
+        { value: 'not-approved', label: 'No aprobado', x: 253.44, y: 284.52, width: 42.48 },
+      ],
+    },
+    { id: 'modifications', label: 'Modificaciones sugeridas', pageIndex: 1, x: 95, y: 84, width: 450, height: 154, multiline: true },
   ],
   'PLAN DE TRABAJO.pdf': [
-    { id: 'coordinator', label: 'Nombre del coordinador o coordinadora', pageIndex: 0, x: 92, y: 657, width: 300, height: 16, cover: true },
-    { id: 'semester', label: 'Semestre del plan', pageIndex: 0, x: 430, y: 593, width: 105, height: 16, cover: true },
-    { id: 'student-name', label: 'Nombre del alumno o alumna', pageIndex: 0, x: 208, y: 573, width: 230, height: 16, cover: true },
-    { id: 'cvu', label: 'Número de CVU CONACyT', pageIndex: 0, x: 450, y: 573, width: 80, height: 16, cover: true },
-    { id: 'lgac', label: 'Línea de generación y aplicación del conocimiento', pageIndex: 0, x: 390, y: 563, width: 135, height: 16, cover: true },
-    { id: 'period', label: 'Periodo de actividades', pageIndex: 0, x: 395, y: 552, width: 130, height: 16, cover: true },
-    { id: 'weekly-plan', label: 'Actividades semanales', pageIndex: 0, x: 95, y: 390, width: 450, height: 160, multiline: true },
-    { id: 'semester-objectives', label: 'Objetivos del semestre', pageIndex: 0, x: 95, y: 105, width: 450, height: 135, multiline: true },
-    { id: 'review-date', label: 'Fecha de revisión', pageIndex: 1, x: 95, y: 467, width: 350, height: 17 },
+    {
+      id: 'header-date',
+      label: 'Fecha del encabezado',
+      pageIndex: 0,
+      x: 362.49944,
+      y: 677.16,
+      width: 120.65024,
+      height: 17,
+      dateSegments: [
+        { part: 'day', x: 362.49944, y: 680.16, width: 20.85008 },
+        { part: 'month', x: 397.425296, y: 680.16, width: 40.924304 },
+        { part: 'year', x: 452.425376, y: 680.16, width: 30.724304 },
+      ],
+    },
+    { id: 'coordinator', label: 'Nombre del coordinador o coordinadora', pageIndex: 0, x: 92, y: 647, width: 300, height: 16, cover: true },
+    { id: 'semester', label: 'Semestre del plan', pageIndex: 0, x: 412, y: 594, width: 78, height: 16, cover: true },
+    { id: 'student-name', label: 'Nombre del alumno o alumna', pageIndex: 0, placeholder: /\[Nombre del alumno o alumna\]/i, maxWidth: 130, height: 16, cover: true },
+    { id: 'cvu', label: 'Número de CVU CONACyT', pageIndex: 0, placeholder: /\[número\]/i, maxWidth: 55, height: 16, cover: true },
+    { id: 'lgac', label: 'Línea de generación y aplicación del conocimiento', pageIndex: 0, placeholder: /\[nombre de la línea\]/i, maxWidth: 85, height: 16, cover: true },
+    { id: 'period', label: 'Periodo de actividades', pageIndex: 0, x: 380, y: 552.72, width: 130, height: 16, cover: true },
+    ...buildWeeklyScheduleFields(),
+    { id: 'semester-objectives', label: 'Objetivos del semestre', pageIndex: 0, x: 95, y: 110, width: 450, height: 95, multiline: true },
+    { id: 'review-date', label: 'Fecha de revisión', pageIndex: 1, x: 345, y: 478.7, width: 200, height: 17 },
   ],
 }
 
@@ -578,7 +689,7 @@ const basicFields = (
   { key: 'student', label: 'Nombre del alumno', ...positions.student },
   { key: 'project', label: 'Título del proyecto', ...positions.project },
   { key: 'grade', label: 'Calificación asignada', ...positions.grade },
-  { key: 'observations', label: 'Observaciones', ...positions.observations, multiline: true },
+  { key: 'observations', label: 'Observaciones', ...positions.observations, multiline: positions.observations.height > 24 },
   { key: 'date', label: 'Fecha', ...positions.date },
 ]
 
@@ -604,13 +715,14 @@ const roleMarks = (
 const dateSegments = (
   pageIndex: number,
   y: number,
-  positions: Array<[DatePart, number, number]>,
-): DateSegmentDefinition[] => positions.map(([part, x, width]) => ({
+  positions: Array<[DatePart, number, number, number?]>,
+): DateSegmentDefinition[] => positions.map(([part, x, width, yearDigits]) => ({
   part,
   pageIndex,
   x,
   y: y + DATE_BASELINE_OFFSET,
   width,
+  yearDigits,
 }))
 
 function getFormLayout(fileName: string): FormLayout | null {
@@ -621,19 +733,19 @@ function getFormLayout(fileName: string): FormLayout | null {
   if (semester === 1) {
     return {
       fields: basicFields({
-        evaluator: { pageIndex: 0, x: 212, y: 649, width: 325, height: FIELD_HEIGHT },
-        student: { pageIndex: 0, x: 194, y: 586, width: 324, height: FIELD_HEIGHT },
-        project: { pageIndex: 0, x: 193, y: 563, width: 324, height: FIELD_HEIGHT },
-        grade: { pageIndex: 0, x: 351, y: 288, width: 48, height: FIELD_HEIGHT },
-        observations: { pageIndex: 0, x: 95, y: 252, width: 430, height: 65 },
+        evaluator: { pageIndex: 0, x: 204.3, y: 646.21, width: 325, height: FIELD_HEIGHT },
+        student: { pageIndex: 0, x: 182.11, y: 582.85, width: 324, height: FIELD_HEIGHT },
+        project: { pageIndex: 0, x: 186.91, y: 559.81, width: 324, height: FIELD_HEIGHT },
+        grade: { pageIndex: 0, x: 351.51, y: 288.49, width: 33.37, height: FIELD_HEIGHT },
+        observations: { pageIndex: 0, x: 95, y: 164.69, width: 430, height: 72 },
         date: { pageIndex: 0, x: 203, y: 158, width: 135, height: FIELD_HEIGHT },
       }),
       gradeFields: [
-        { id: 'report', label: 'Calificación del reporte parcial', pageIndex: 0, x: 426, y: 470, width: 38, height: 17 },
+        { id: 'report', label: 'Calificación del reporte parcial', pageIndex: 0, x: 426, y: 466.21, width: 38, height: 17 },
         { id: 'protocol', label: 'Calificación del protocolo de investigación', pageIndex: 0, x: 426, y: 447, width: 38, height: 13 },
-        { id: 'progress', label: 'Calificación de avances', pageIndex: 0, x: 426, y: 381, width: 38, height: 17 },
+        { id: 'progress', label: 'Calificación de avances', pageIndex: 0, x: 426, y: 378.37, width: 38, height: 17 },
       ],
-      dateSegments: dateSegments(0, 156, [
+      dateSegments: dateSegments(0, 154.69, [
         ['day', 195, 47],
         ['month', 255, 153],
         ['year', 422, 50],
@@ -652,21 +764,21 @@ function getFormLayout(fileName: string): FormLayout | null {
   if (semester === 2) {
     return {
       fields: basicFields({
-        evaluator: { pageIndex: 0, x: 291, y: 657, width: 322, height: FIELD_HEIGHT },
-        student: { pageIndex: 0, x: 318, y: 602, width: 294, height: FIELD_HEIGHT },
-        project: { pageIndex: 0, x: 318, y: 583, width: 294, height: FIELD_HEIGHT },
-        grade: { pageIndex: 0, x: 445, y: 175, width: 50, height: FIELD_HEIGHT },
+        evaluator: { pageIndex: 0, x: 287.02, y: 654.235, width: 322, height: FIELD_HEIGHT },
+        student: { pageIndex: 0, x: 324.22, y: 599.123, width: 288.42, height: FIELD_HEIGHT },
+        project: { pageIndex: 0, x: 277.65, y: 579.761, width: 335.3, height: FIELD_HEIGHT },
+        grade: { pageIndex: 0, x: 420.17, y: 174.988, width: 35.22, height: FIELD_HEIGHT },
         observations: { pageIndex: 0, x: 230, y: 193, width: 350, height: 18 },
         date: { pageIndex: 0, x: 227, y: 157, width: 125, height: FIELD_HEIGHT },
       }),
       gradeFields: [
-        { id: 'written', label: 'Calificación del reporte parcial', pageIndex: 0, x: 390, y: 475, width: 40, height: 17 },
-        { id: 'oral', label: 'Calificación de avances y presentación oral', pageIndex: 0, x: 390, y: 347, width: 40, height: 17 },
+        { id: 'written', label: 'Calificación del reporte parcial', pageIndex: 0, x: 390, y: 464.66, width: 40, height: 17 },
+        { id: 'oral', label: 'Calificación de avances y presentación oral', pageIndex: 0, x: 390, y: 317.565, width: 40, height: 17 },
       ],
-      dateSegments: dateSegments(0, 155, [
-        ['day', 222, 38],
-        ['month', 276, 150],
-        ['year', 444, 50],
+      dateSegments: dateSegments(0, 154.055, [
+        ['day', 223.24, 32.49],
+        ['month', 271.97, 71.48],
+        ['year', 375.94, 38.99, 2],
       ]),
       roles: roleMarks(0, [
         ['director', 198, 620],
@@ -680,19 +792,22 @@ function getFormLayout(fileName: string): FormLayout | null {
   }
 
   if (semester && semester >= 3 && semester <= 6) {
+    const totalGradeY = semester === 5 ? 454.267 : semester === 6 ? 478.18 : 460.245
+    const reviewDateY = semester === 5 ? 418.4 : 442.31
+    const observationsY = semester === 5 ? 436.33 : 478.18
     return {
       fields: basicFields({
-        evaluator: { pageIndex: 0, x: 321, y: 508, width: 275, height: FIELD_HEIGHT },
-        student: { pageIndex: 0, x: 321, y: 443, width: 275, height: FIELD_HEIGHT },
-        project: { pageIndex: 0, x: 321, y: 425, width: 275, height: FIELD_HEIGHT },
-        grade: { pageIndex: 1, x: 455, y: 460, width: 50, height: FIELD_HEIGHT },
-        observations: { pageIndex: 1, x: 230, y: 478, width: 350, height: 18 },
-        date: { pageIndex: 1, x: 180, y: 438, width: 135, height: FIELD_HEIGHT },
+        evaluator: { pageIndex: 0, x: 315.36, y: 505.5, width: 275, height: FIELD_HEIGHT },
+        student: { pageIndex: 0, x: 330.7, y: 439.743, width: 275, height: FIELD_HEIGHT },
+        project: { pageIndex: 0, x: 281.48, y: 421.811, width: 300, height: FIELD_HEIGHT },
+        grade: { pageIndex: 1, x: 420.17, y: totalGradeY, width: 35.22, height: FIELD_HEIGHT },
+        observations: { pageIndex: 1, x: 230, y: observationsY, width: 350, height: FIELD_HEIGHT },
+        date: { pageIndex: 1, x: 180, y: reviewDateY - DATE_BASELINE_OFFSET, width: 135, height: FIELD_HEIGHT },
       }),
       gradeFields: [
-        { id: 'written', label: 'Calificación del reporte parcial', pageIndex: 0, x: 421, y: 313, width: 40, height: 17 },
+        { id: 'written', label: 'Calificación del reporte parcial', pageIndex: 0, x: 421, y: 288.76, width: 40, height: 17 },
       ],
-      dateSegments: dateSegments(1, 440, [
+      dateSegments: dateSegments(1, reviewDateY - DATE_BASELINE_OFFSET, [
         ['day', 222, 38],
         ['month', 276, 150],
         ['year', 444, 50],
@@ -709,10 +824,13 @@ function getFormLayout(fileName: string): FormLayout | null {
   }
 
   if (predoctoral || sufficiency) {
-    const top = predoctoral ? 607 : 614
-    const roleY = predoctoral ? 572 : 580
-    const studentY = predoctoral ? 555 : 562
-    const projectY = predoctoral ? 538 : 545
+    const alternatePredoctoral = /^Formato_EvaluacionPredoctoral\.pdf$/i.test(fileName)
+    const evaluatorBaseline = alternatePredoctoral ? 626.4 : predoctoral ? 607.44 : 614.4
+    const roleY = alternatePredoctoral ? 591.36 : predoctoral ? 572.4 : 579.6
+    const studentBaseline = alternatePredoctoral ? 574.08 : predoctoral ? 554.88 : 562.08
+    const projectBaseline = alternatePredoctoral ? 556.56 : predoctoral ? 537.6 : 544.56
+    const gradeBaseline = alternatePredoctoral ? 289.44 : predoctoral ? 270.48 : 279.84
+    const dateBaseline = alternatePredoctoral ? 157.68 : predoctoral ? 138.72 : 148.08
     const rolePositions: Array<[CommitteeRole, number, number, number?, number?]> = [
       ['director', 143, roleY, 108],
       ['co-director', 265, roleY, 219],
@@ -723,47 +841,41 @@ function getFormLayout(fileName: string): FormLayout | null {
 
     return {
       fields: basicFields({
-        evaluator: { pageIndex: 0, x: 190, y: top, width: 400, height: FIELD_HEIGHT },
-        student: { pageIndex: 0, x: 190, y: studentY, width: 400, height: FIELD_HEIGHT },
-        project: { pageIndex: 0, x: 190, y: projectY, width: 400, height: FIELD_HEIGHT },
+        evaluator: { pageIndex: 0, x: 203.37, y: evaluatorBaseline - UNDERLINE_TEXT_OFFSET, width: 400, height: FIELD_HEIGHT },
+        student: { pageIndex: 0, x: 183.86, y: studentBaseline - UNDERLINE_TEXT_OFFSET, width: 400, height: FIELD_HEIGHT },
+        project: { pageIndex: 0, x: 186.01, y: projectBaseline - UNDERLINE_TEXT_OFFSET, width: 400, height: FIELD_HEIGHT },
         grade: {
           pageIndex: 0,
-          x: predoctoral ? 329 : 329,
-          y: predoctoral ? 270 : 280,
-          width: 50,
+          x: 329.68,
+          y: gradeBaseline,
+          width: 33.37,
           height: FIELD_HEIGHT,
         },
         observations: {
           pageIndex: 0,
-          x: predoctoral ? 77 : 77,
-          y: predoctoral ? 238 : 247,
+          x: 76.67,
+          y: dateBaseline + 26,
           width: 415,
-          height: predoctoral ? 72 : 70,
+          height: 72,
         },
-        date: { pageIndex: 0, x: 249, y: predoctoral ? 139 : 148, width: 135, height: FIELD_HEIGHT },
+        date: { pageIndex: 0, x: 249, y: dateBaseline - DATE_BASELINE_OFFSET, width: 135, height: FIELD_HEIGHT },
       }),
       gradeFields: predoctoral
         ? [
-            { id: 'written', label: 'Calificación del reporte parcial', pageIndex: 0, x: 425, y: 451, width: 40, height: 17 },
-            { id: 'oral', label: 'Calificación de avances y presentación oral', pageIndex: 0, x: 425, y: 360, width: 40, height: 17 },
+            { id: 'written', label: 'Calificación del reporte parcial', pageIndex: 0, x: 425, y: alternatePredoctoral ? 469.68 : 450.72, width: 40, height: 17 },
+            { id: 'oral', label: 'Calificación de avances y presentación oral', pageIndex: 0, x: 425, y: alternatePredoctoral ? 377.04 : 358.08, width: 40, height: 17 },
           ]
         : [
-            { id: 'written', label: 'Calificación del reporte final', pageIndex: 0, x: 425, y: 460, width: 40, height: 17 },
-            { id: 'oral', label: 'Calificación de investigación y presentación oral', pageIndex: 0, x: 425, y: 370, width: 40, height: 17 },
+            { id: 'written', label: 'Calificación del reporte final', pageIndex: 0, x: 425, y: 458.88, width: 40, height: 17 },
+            { id: 'oral', label: 'Calificación de investigación y presentación oral', pageIndex: 0, x: 425, y: 367.44, width: 40, height: 17 },
           ],
-      dateSegments: predoctoral
-        ? dateSegments(0, 138, [
-            ['day', 222, 40],
-            ['month', 277, 153],
-            ['year', 445, 50],
-          ])
-        : dateSegments(0, 147, [
-            ['day', 222, 40],
-            ['month', 277, 153],
-            ['year', 445, 50],
+      dateSegments: dateSegments(0, dateBaseline - DATE_BASELINE_OFFSET, [
+            ['day', 218.25, 46.5],
+            ['month', 278.1, 153.55],
+            ['year', 445, 50.15],
           ]),
       roles: roleMarks(0, rolePositions),
-      signature: { pageIndex: 0, x: 264, y: predoctoral ? 92 : 90, width: SIGNATURE_WIDTH },
+      signature: { pageIndex: 0, x: 264, y: alternatePredoctoral ? 96 : predoctoral ? 99.84 : 97.68, width: SIGNATURE_WIDTH },
       availableRoles: predoctoral ? FIVE_ROLES : FOUR_ROLES,
     }
   }
@@ -798,10 +910,38 @@ async function detectHtmlFields(
       return [{
         id: field.id,
         label: field.label,
+        caption: field.caption,
         pageIndex: field.pageIndex,
         x: field.x,
-        y: field.y + (isDateField(field.id, field.label) ? DATE_BASELINE_OFFSET : 0),
+        y: field.y + (field.baselineOffset ?? (isDateField(field.id, field.label) ? DATE_BASELINE_OFFSET : 0)),
         width: field.width ?? field.maxWidth ?? 0,
+        height: field.height,
+        multiline: field.multiline,
+        cover: field.cover,
+        dateSegments: field.dateSegments,
+        choices: field.choices,
+      }]
+    }
+    if (field.placeholder) {
+      const placeholderPattern = field.placeholder
+      const placeholderItem = pageItems[field.pageIndex].find((item) => {
+        placeholderPattern.lastIndex = 0
+        return placeholderPattern.test(item.text)
+      })
+      if (!placeholderItem) return []
+      placeholderPattern.lastIndex = 0
+      const match = placeholderPattern.exec(placeholderItem.text)
+      placeholderPattern.lastIndex = 0
+      if (!match) return []
+      const placeholderWidth = placeholderItem.width * match[0].length / placeholderItem.text.length
+      return [{
+        id: field.id,
+        label: field.label,
+        caption: field.caption,
+        pageIndex: field.pageIndex,
+        x: placeholderItem.x + placeholderItem.width * match.index / placeholderItem.text.length,
+        y: placeholderItem.y + (field.baselineOffset ?? (isDateField(field.id, field.label) ? DATE_BASELINE_OFFSET : 0)),
+        width: Math.min(field.maxWidth ?? placeholderWidth, placeholderWidth),
         height: field.height,
         multiline: field.multiline,
         cover: field.cover,
@@ -811,6 +951,7 @@ async function detectHtmlFields(
     }
     if (!field.anchor) return []
 
+    const anchorPattern = field.anchor
     const items = pageItems[field.pageIndex]
     const lines: typeof items[] = []
     for (const item of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
@@ -823,12 +964,19 @@ async function detectHtmlFields(
     }
     const matchedLine = lines.find((line) => {
       const text = line.map((item) => item.text).join(' ').replace(/\s+/g, ' ')
-      return field.anchor?.test(text) ?? false
+      anchorPattern.lastIndex = 0
+      return anchorPattern.test(text)
     })
     if (!matchedLine) return []
 
     matchedLine.sort((a, b) => a.x - b.x)
-    const anchorItem = matchedLine.find((item) => field.anchor?.test(item.text))
+    const anchorItem = matchedLine.find((item) => {
+      anchorPattern.lastIndex = 0
+      return anchorPattern.test(item.text)
+    })
+    anchorPattern.lastIndex = 0
+    const anchorMatch = anchorItem ? anchorPattern.exec(anchorItem.text) : null
+    anchorPattern.lastIndex = 0
     const colonIndex = anchorItem
       ? matchedLine.indexOf(anchorItem)
       : matchedLine.findIndex((item) => /[:：]/.test(item.text))
@@ -842,14 +990,27 @@ async function detectHtmlFields(
     const blankAfterLabel = colonIndex >= 0
       ? matchedLine.slice(colonIndex + 1).find((item) => /^[_ .-]{3,}$/.test(item.text))
       : undefined
-    const inlineBlank = textAfterColon.match(/^[_ .-]{3,}$/)
+    const textAfterAnchor = anchorItem && anchorMatch
+      ? anchorItem.text.slice(anchorMatch.index + anchorMatch[0].length)
+      : ''
+    const inlineBlankAfterAnchor = textAfterAnchor.match(/^[:：\s]*([_ .-]{3,})/)
+    const inlineBlank = inlineBlankAfterAnchor?.[1] ?? textAfterColon.match(/^[_ .-]{3,}$/)?.[0]
+    const inlineBlankStart = inlineBlankAfterAnchor && anchorItem && anchorMatch
+      ? anchorMatch.index + anchorMatch[0].length
+        + inlineBlankAfterAnchor[0].indexOf(inlineBlankAfterAnchor[1])
+      : colonPosition + 1
     const x = blankAfterLabel?.x ?? (
-      inlineBlank && colonPosition >= 0
-        ? labelItem.x + labelItem.width * (colonPosition + 1) / labelItem.text.length
+      inlineBlank && inlineBlankStart >= 0
+        ? (inlineBlankAfterAnchor && anchorItem ? anchorItem : labelItem).x
+          + (inlineBlankAfterAnchor && anchorItem ? anchorItem.width : labelItem.width)
+            * inlineBlankStart
+            / (inlineBlankAfterAnchor && anchorItem ? anchorItem.text.length : labelItem.text.length)
         : labelItem.x + labelItem.width + 4
     )
-    const inlineWidth = inlineBlank && colonPosition >= 0
-      ? labelItem.width * textAfterColon.length / labelItem.text.length
+    const inlineWidth = inlineBlank
+      ? (inlineBlankAfterAnchor && anchorItem ? anchorItem.width : labelItem.width)
+        * inlineBlank.length
+        / (inlineBlankAfterAnchor && anchorItem ? anchorItem.text.length : labelItem.text.length)
       : undefined
     const nextItem = matchedLine.find((item) => item.x > x + 1 && item !== blankAfterLabel)
     const remainingWidth = nextItem
@@ -863,10 +1024,11 @@ async function detectHtmlFields(
     return [{
       id: field.id,
       label: field.label,
+      caption: field.caption,
       pageIndex: field.pageIndex,
       x,
-      y: (blankAfterLabel?.y ?? labelItem.y)
-        + (isDateField(field.id, field.label) ? DATE_BASELINE_OFFSET : 0),
+      y: (blankAfterLabel?.y ?? (inlineBlankAfterAnchor && anchorItem ? anchorItem.y : labelItem.y))
+        + (field.baselineOffset ?? (isDateField(field.id, field.label) ? DATE_BASELINE_OFFSET : 0)),
       width,
       height: field.height,
       multiline: field.multiline,
@@ -875,6 +1037,7 @@ async function detectHtmlFields(
       choices: field.choices,
     }]
   })
+
 }
 
 function getFallbackSignatureTarget(pages: PDFPageProxy[]): SignatureTarget {
@@ -1084,6 +1247,7 @@ async function createHtmlFilledPdf(
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
   const pdf = await PDFDocument.load(source)
   const font = await pdf.embedFont(StandardFonts.Helvetica)
+  const captionFont = await pdf.embedFont(StandardFonts.HelveticaBold)
   const textColor = rgb(0.08, 0.08, 0.08)
 
   function drawText(
@@ -1176,7 +1340,9 @@ async function createHtmlFilledPdf(
       segment.x,
       segment.y,
       segment.width,
-      dateValues[segment.part],
+      segment.part === 'year' && segment.yearDigits
+        ? year.slice(-segment.yearDigits)
+        : dateValues[segment.part],
       { centered: true, label: `Fecha: ${segment.part}` },
     )
   }
@@ -1223,7 +1389,9 @@ async function createHtmlFilledPdf(
             segment.x,
             segment.y,
             segment.width,
-            dateValues[segment.part],
+            segment.part === 'year' && segment.yearDigits
+              ? year.slice(-segment.yearDigits)
+              : dateValues[segment.part],
             { centered: true, label: `${field.label}: ${segment.part}` },
           )
         }
@@ -1232,6 +1400,15 @@ async function createHtmlFilledPdf(
       const text = formatHtmlFieldValue(field, rawValue)
       if (!text) continue
       const page = pdf.getPage(field.pageIndex)
+      if (field.caption) {
+        page.drawText(field.caption, {
+          x: field.x,
+          y: field.y + field.height + 7,
+          size: 9,
+          font: captionFont,
+          color: textColor,
+        })
+      }
       if (field.cover) {
         page.drawRectangle({
           x: field.x - 2,
@@ -1478,6 +1655,11 @@ export default function Formats({ csrf, onQueueForAssignment }: Props) {
   const [values, setValues] = useState<FormValues>(emptyFormValues)
   const [htmlFields, setHtmlFields] = useState<HtmlFieldDefinition[]>([])
   const [htmlValues, setHtmlValues] = useState<Record<string, string>>({})
+  const productGridFields = htmlFields.filter((field) => /^product-[1-3]-(type|title|link)$/.test(field.id))
+  const weeklyScheduleFields = htmlFields.filter((field) => field.id.startsWith('weekly-plan-'))
+  const standardHtmlFields = htmlFields.filter((field) =>
+    !field.id.startsWith('product-') && !field.id.startsWith('weekly-plan-'),
+  )
   const [aiTableFields, setAiTableFields] = useState<HtmlFieldDefinition[]>([])
   const [analyzingLayout, setAnalyzingLayout] = useState(false)
   const [aiLayoutAnalyzed, setAiLayoutAnalyzed] = useState(false)
@@ -1963,7 +2145,7 @@ export default function Formats({ csrf, onQueueForAssignment }: Props) {
                   </>
                 )}
 
-                {!layout && htmlFields.map((field) => (
+                {!layout && standardHtmlFields.map((field) => (
                   <label key={field.id} className="grid gap-1 text-sm text-parchment-muted">
                     <span>{field.label}</span>
                     {field.choices ? (
@@ -2011,6 +2193,93 @@ export default function Formats({ csrf, onQueueForAssignment }: Props) {
                     )}
                   </label>
                 ))}
+
+                {!layout && productGridFields.length > 0 && (
+                  <fieldset className="grid gap-2 rounded-lg border border-ink-line p-3">
+                    <legend className="px-2 text-sm font-semibold text-parchment-muted">
+                      Productos académicos
+                    </legend>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[540px] border-collapse text-xs text-parchment-muted">
+                        <thead>
+                          <tr>
+                            <th className="p-1 text-left">Producto</th>
+                            <th className="p-1 text-left">Tipo</th>
+                            <th className="p-1 text-left">Título</th>
+                            <th className="p-1 text-left">Link o DOI</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[1, 2, 3].map((product) => (
+                            <tr key={product}>
+                              <th className="p-1 text-left font-normal" scope="row">Producto {product}</th>
+                              {(['type', 'title', 'link'] as const).map((column) => {
+                                const field = productGridFields.find((item) =>
+                                  item.id === `product-${product}-${column}`,
+                                )
+                                if (!field) return null
+                                return (
+                                  <td key={field.id} className="p-1">
+                                    <input
+                                      type="text"
+                                      aria-label={field.label}
+                                      value={htmlValues[field.id] ?? ''}
+                                      onChange={(event) => updateHtmlField(field.id, event.target.value)}
+                                      className="format-fill-control w-full min-w-24 rounded px-2 py-1"
+                                    />
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </fieldset>
+                )}
+
+                {!layout && weeklyScheduleFields.length > 0 && (
+                  <fieldset className="grid gap-2 rounded-lg border border-ink-line p-3">
+                    <legend className="px-2 text-sm font-semibold text-parchment-muted">
+                      Actividades semanales
+                    </legend>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[560px] border-collapse text-xs text-parchment-muted">
+                        <thead>
+                          <tr>
+                            <th className="p-1 text-left">Horario</th>
+                            {WEEKLY_SCHEDULE_DAYS.map((day) => (
+                              <th key={day.id} className="p-1 text-left">{day.label}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {WEEKLY_SCHEDULE_SLOTS.map((slot) => (
+                            <tr key={slot.start}>
+                              <th className="whitespace-nowrap p-1 text-left font-normal" scope="row">
+                                {slot.start}-{slot.end}
+                              </th>
+                              {WEEKLY_SCHEDULE_DAYS.map((day) => {
+                                const id = `weekly-plan-${day.id}-${slot.start}`
+                                return (
+                                  <td key={id} className="p-1">
+                                    <input
+                                      type="text"
+                                      aria-label={`${day.label}, ${slot.start}-${slot.end}`}
+                                      value={htmlValues[id] ?? ''}
+                                      onChange={(event) => updateHtmlField(id, event.target.value)}
+                                      className="format-fill-control w-full min-w-16 rounded px-1 py-1 text-[10px]"
+                                    />
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </fieldset>
+                )}
 
                 {aiTableFields.length > 0 && (
                   <fieldset className="grid gap-3 rounded-lg border border-seal/40 p-3">

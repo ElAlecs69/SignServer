@@ -1,13 +1,24 @@
-# Dependencias de Node.js
-node_modules/
-.npm/
-
-# Entornos virtuales
-_tool/
-
-# Archivos temporales y artefactos locales
-.DS_Store
-Thumbs.db
-
-Archivos/Datos.env
+# Secretos y material criptográfico: NUNCA al repositorio
+.env
 *.env
+!.env.example
+certs/
+keystores_backup/
+*.key
+*.p12
+*.pfx
+*.pem
+*.srl
+*.csr
+*.crt
+backups/
+
+# Artefactos
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.tsbuildinfo

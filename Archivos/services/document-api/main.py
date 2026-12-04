@@ -1,4 +1,5 @@
 import base64
+import logging
 import hashlib
 import io
 import os
@@ -942,11 +943,17 @@ async def direct_sign(payload: DirectSignRequest, request: Request, _csrf=Depend
         raise HTTPException(400, "El campo 'data' no es base64 válido") from exc
     original_sha256 = hashlib.sha256(raw).hexdigest()
 
-    async with httpx.AsyncClient(timeout=120, verify=False) as client:
-        response = await client.post(
-            f"{SIGN_SERVER_URL}/rest/v1/workers/{payload.worker}/process",
-            json={"data": payload.data, "encoding": "BASE64"},
-        )
+    try:
+        async with httpx.AsyncClient(timeout=120, verify=False) as client:
+            response = await client.post(
+                f"{SIGN_SERVER_URL}/rest/v1/workers/{payload.worker}/process",
+                json={"data": payload.data, "encoding": "BASE64"},
+            )
+    except httpx.HTTPError as exc:
+        logging.getLogger("uvicorn.error").exception("direct_sign: SignServer inalcanzable")
+        audit(db, user, "document.sign.failed", request, details=f"modo=directo;worker={payload.worker};filename={payload.filename};sha256={original_sha256};error={type(exc).__name__}: {exc}", status="FAILED")
+        db.commit()
+        raise HTTPException(502, f"No se pudo contactar a SignServer ({type(exc).__name__}). Revisa que signserver-app esté arriba.") from exc
 
     if response.status_code >= 400:
         error_body = response.text[:500]
@@ -959,9 +966,14 @@ async def direct_sign(payload: DirectSignRequest, request: Request, _csrf=Depend
             event = "document.sign.failed"
         audit(db, user, event, request, details=f"modo=directo;worker={payload.worker};filename={payload.filename};sha256={original_sha256};http_status={response.status_code};error={error_body}", status="FAILED")
         db.commit()
-        raise HTTPException(502, "SignServer no pudo firmar el documento")
+        raise HTTPException(502, f"SignServer no pudo firmar el documento (HTTP {response.status_code}): {error_body[:200]}")
 
-    signed_b64 = response.json()["data"]
+    try:
+        signed_b64 = response.json()["data"]
+        base64.b64decode(signed_b64, validate=True)
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").exception("direct_sign: respuesta inesperada: %s", response.text[:300])
+        raise HTTPException(502, f"Respuesta inesperada de SignServer: {response.text[:200]}") from exc
     signed_sha256 = hashlib.sha256(base64.b64decode(signed_b64, validate=True)).hexdigest()
     audit(db, user, "document.signed", request, details=f"modo=directo;worker={payload.worker};filename={payload.filename};sha256_original={original_sha256};sha256_firmado={signed_sha256}")
     db.commit()

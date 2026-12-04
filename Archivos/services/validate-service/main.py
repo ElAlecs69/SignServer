@@ -30,25 +30,63 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
+from collections import defaultdict, deque
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 app = FastAPI(title="SignServer - Servicio de validación", version="1.0.0")
 
 TRUST_CA_FILE = os.getenv("TRUST_CA_FILE", "/etc/signserver/trust/trust-chain.pem")
+MAX_FILE_BYTES = int(os.getenv("MAX_FILE_BYTES", 100 * 1024 * 1024))
+MAX_BASE64_CHARS = int(os.getenv("MAX_BASE64_CHARS", MAX_FILE_BYTES * 4 // 3 + 8))
+MAX_REQUESTS_PER_MINUTE = int(os.getenv("MAX_REQUESTS_PER_MINUTE", 60))
+RATE_LIMIT_WINDOW_SECONDS = 60
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost,https://localhost,http://127.0.0.1,https://127.0.0.1",
+    ).split(",")
+    if origin.strip()
+]
+rate_buckets = defaultdict(deque)
 
-# El frontend ya vive detrás del mismo nginx (mismo origen vía /validate/),
-# pero se deja CORS abierto por si se consume desde otro lado durante
-# desarrollo local (npm run dev).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def limit_requests(request: Request, call_next):
+    if request.url.path in {"/health"}:
+        return await call_next(request)
+
+    client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if not client_ip:
+        client_ip = request.client.host if request.client else "unknown"
+
+    now = time.monotonic()
+    bucket = rate_buckets[client_ip]
+    while bucket and now - bucket[0] > RATE_LIMIT_WINDOW_SECONDS:
+        bucket.popleft()
+
+    if len(bucket) >= MAX_REQUESTS_PER_MINUTE:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Demasiadas peticiones desde esta IP. Inténtelo más tarde."},
+        )
+
+    bucket.append(now)
+    return await call_next(request)
 
 
 class ValidateRequest(BaseModel):
@@ -70,10 +108,22 @@ def run(cmd: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
 
 
 def save_temp(data_b64: str, suffix: str) -> str:
+    if not data_b64:
+        raise HTTPException(400, "El campo 'data' no puede estar vacío.")
+    if len(data_b64) > MAX_BASE64_CHARS:
+        raise HTTPException(
+            413,
+            f"El campo 'data' excede el límite permitido ({MAX_BASE64_CHARS} caracteres base64).",
+        )
     try:
         raw = base64.b64decode(data_b64, validate=True)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, f"El campo 'data' no es base64 válido: {exc}") from exc
+    if len(raw) > MAX_FILE_BYTES:
+        raise HTTPException(
+            413,
+            f"El documento supera el tamaño máximo permitido ({MAX_FILE_BYTES} bytes).",
+        )
     fd, path = tempfile.mkstemp(suffix=suffix)
     with os.fdopen(fd, "wb") as f:
         f.write(raw)

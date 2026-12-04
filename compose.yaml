@@ -1,0 +1,202 @@
+name: signserver
+
+# Arranque: cp .env.example .env && docker compose up --build
+# Ningún secreto vive en este archivo: todo viene de .env (ignorado por Git).
+
+services:
+
+  # ---------- 1. Certificados y keystores (un solo uso, idempotente) ----------
+  init-certs:
+    image: alpine:3.20
+    container_name: signserver-init-certs
+    environment:
+      SIGNSERVER_IP: ${SIGNSERVER_IP:-localhost}
+      KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD:?defina KEYSTORE_PASSWORD en .env}
+      ADMIN_P12_PASSWORD: ${ADMIN_P12_PASSWORD:?defina ADMIN_P12_PASSWORD en .env}
+    volumes:
+      - ./deploy/init-certs.sh:/init-certs.sh:ro
+      - signserver_admin_certs:/out/admin_certs
+      - signserver_admin_ca:/out/admin_ca
+      - nginx_certs:/out/nginx_certs
+      - signserver_keystores:/out/keystores
+    entrypoint: ["/bin/sh", "/init-certs.sh"]
+    restart: "no"
+
+  # ---------- 2. Base de datos de SignServer ----------
+  signserver-db:
+    image: mariadb:10.11
+    container_name: signserver-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-signserver}
+      MYSQL_USER: ${MYSQL_USER:-signserver}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?defina MYSQL_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD en .env}
+    volumes:
+      - signserver_db_data:/var/lib/mysql
+    networks: [signserver-net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ---------- 3. SignServer CE ----------
+  signserver-app:
+    image: keyfactor/signserver-ce:7.3.2
+    container_name: signserver-app
+    restart: unless-stopped
+    depends_on:
+      signserver-db:
+        condition: service_healthy
+      init-certs:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_JDBC_URL: jdbc:mariadb://signserver-db:3306/${MYSQL_DATABASE:-signserver}?characterEncoding=UTF-8
+      DATABASE_USER: ${MYSQL_USER:-signserver}
+      DATABASE_PASSWORD: ${MYSQL_PASSWORD}
+      ALLOW_ANY: "true"
+      APPSERVER_USE_MANAGED_ID: "false"
+      APPSERVER_DEPLOYMENT_TIMEOUT: "300"
+      LOG_AUDIT_TO_DB: "true"
+      LOG_LEVEL_APP: INFO
+      LOG_LEVEL_SERVER: INFO
+      LOG_LEVEL_SERVER_SUBSYSTEMS: WARN
+      LOG_STORAGE_MAX_SIZE_MB: "256"
+      OBSERVABLE_BIND: 127.0.0.1
+      ADMINWEB_ACCESS: "true"
+      TLS_SETUP_ENABLED: "true"
+      RUN_TIMEMONITOR: "false"
+      METRICS_ENABLED: "false"
+    volumes:
+      - signserver_keystores:/opt/keyfactor/signserver/res/test
+      - signserver_admin_ca:/mnt/external/secrets/tls/cas:ro
+    ports:
+      # Solo loopback: la consola de administración exige certificado de cliente.
+      - "127.0.0.1:18443:8443"
+    networks: [signserver-net]
+
+  # ---------- 3b. Creación de workers (un solo uso, idempotente) ----------
+  init-workers:
+    image: keyfactor/signserver-ce:7.3.2
+    container_name: signserver-init-workers
+    depends_on:
+      signserver-app:
+        condition: service_started
+    environment:
+      KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD}
+    volumes:
+      - ./deploy/init-workers.sh:/init-workers.sh:ro
+    network_mode: "service:signserver-app"
+    entrypoint: ["/bin/bash", "/init-workers.sh"]
+    restart: "no"
+
+  # ---------- 4. Base de datos de negocio ----------
+  business-db:
+    image: postgres:16-alpine
+    container_name: signserver-business-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${BUSINESS_DB_NAME:-signserver_business}
+      POSTGRES_USER: ${BUSINESS_DB_USER:-signserver_app}
+      POSTGRES_PASSWORD: ${BUSINESS_DB_PASSWORD:?defina BUSINESS_DB_PASSWORD en .env}
+    volumes:
+      - business_db_data:/var/lib/postgresql/data
+    networks: [signserver-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: signserver-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks: [signserver-net]
+
+  # ---------- 5. API de documentos ----------
+  document-api:
+    build: ./services/document-api
+    container_name: signserver-document-api
+    restart: unless-stopped
+    depends_on:
+      business-db:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+      signserver-app:
+        condition: service_started
+    environment:
+      BUSINESS_DB_HOST: business-db
+      BUSINESS_DB_NAME: ${BUSINESS_DB_NAME:-signserver_business}
+      BUSINESS_DB_USER: ${BUSINESS_DB_USER:-signserver_app}
+      BUSINESS_DB_PASSWORD: ${BUSINESS_DB_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET en .env}
+      SESSION_COOKIE_SECURE: "true"
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://localhost:9443}
+      AUTH_MODE: ${AUTH_MODE:-local}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_SIGNER_EMAIL: ${SEED_SIGNER_EMAIL:-}
+      SEED_SIGNER_PASSWORD: ${SEED_SIGNER_PASSWORD:-}
+      SEED_AUDITOR_EMAIL: ${SEED_AUDITOR_EMAIL:-}
+      SEED_AUDITOR_PASSWORD: ${SEED_AUDITOR_PASSWORD:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      AUDITOR_EMAILS: ${AUDITOR_EMAILS:-}
+      DEFAULT_NEW_USER_ROLE: ${DEFAULT_NEW_USER_ROLE:-signer}
+      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-alumno.uaemex.mx,uaemex.mx}
+      SIGN_SERVER_URL: http://signserver-app:8080/signserver
+      SIGN_SERVER_WORKER: ${SIGN_SERVER_WORKER:-PDFSigner}
+      CLAMAV_HOST: clamav
+      DOCUMENTS_DIR: /data/documents
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-26214400}
+      DOCUMENT_INTELLIGENCE_ENDPOINT: ${DOCUMENT_INTELLIGENCE_ENDPOINT:-}
+      DOCUMENT_INTELLIGENCE_KEY: ${DOCUMENT_INTELLIGENCE_KEY:-}
+    volumes:
+      - business_documents:/data/documents
+    networks: [signserver-net]
+
+  # ---------- 6. Servicio de validación ----------
+  signserver-validate:
+    build: ./services/validate-service
+    container_name: signserver-validate
+    restart: unless-stopped
+    networks: [signserver-net]
+
+  # ---------- 7. Frontend + proxy inverso (único punto de entrada) ----------
+  signserver-web:
+    build: ./services/web
+    container_name: signserver-web
+    restart: unless-stopped
+    depends_on:
+      init-certs:
+        condition: service_completed_successfully
+      document-api:
+        condition: service_healthy
+      signserver-validate:
+        condition: service_healthy
+    volumes:
+      - nginx_certs:/etc/nginx/certs:ro
+    ports:
+      - "9443:443"
+      - "9080:80"
+    networks: [signserver-net]
+
+volumes:
+  business_db_data:
+  business_documents:
+  signserver_db_data:
+  signserver_keystores:
+  signserver_admin_ca:
+  signserver_admin_certs:
+    name: signserver_admin_certs
+  nginx_certs:
+  clamav_db:
+
+networks:
+  signserver-net:
+    driver: bridge
