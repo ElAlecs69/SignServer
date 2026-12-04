@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm
+﻿FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
@@ -8,7 +8,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         poppler-utils \
         openjdk-17-jdk-headless \
         openssl \
-        dpkg-sig \
         gnupg \
         binutils \
         xmlsec1 \
