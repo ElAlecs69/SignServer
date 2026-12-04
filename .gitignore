@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Secretos y material criptográfico: NUNCA al repositorio
 .env
 *.env
@@ -23,6 +22,3 @@ __pycache__/
 venv/
 .pytest_cache/
 *.tsbuildinfo
-=======
-
->>>>>>> origin/main
