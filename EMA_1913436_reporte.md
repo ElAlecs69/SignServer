@@ -2,7 +2,7 @@
 
 **Materia:** Tecnologías Computacionales I (LINC49) · **Ciclo:** 2026B
 **Integrante(s):** Alejandro Estrada Malvaez · cuenta 1913436
-**Repositorio / commit evaluado:** https://github.com/ElAlecs69/SignServer · commit: <!-- TODO: pegue aquí `git rev-parse HEAD` -->
+**Repositorio / commit evaluado:** https://github.com/ElAlecs69/SignServer · commit base de la entrega: `325c50673cab2761ef1063050f3e13dfbc36208c` (el commit exacto que se evalúa es el indicado en el correo de entrega; este reporte se añadió en un commit posterior)
 
 ## 1. Descripción del proyecto
 
@@ -93,9 +93,29 @@ protegida con certificado de cliente).
 | FastAPI, SQLAlchemy, pypdf, slowapi, httpx, clamd | API | MIT / BSD |
 | Formatos PDF institucionales (`services/web/public/`) | plantillas de la UAEMéx usadas por la interfaz | uso institucional |
 
-**Declaración sobre herramientas de IA:** <!-- TODO (obligatorio ser veraz): indique qué partes se desarrollaron o
-revisaron con asistentes de IA (el historial de commits muestra sesiones de agentes) y confirme que puede explicarlas
-en la defensa oral. El código que no pueda explicar se califica como no presentado. -->
+
+## 7.1 Declaración sobre herramientas de IA
+
+**El proyecto fue desarrollado con asistencia de Claude (Anthropic)**, incluyendo el código de la aplicación (frontend React,
+API FastAPI, servicio de validación), la configuración de Docker, los scripts, las pruebas, el CI/CD, la documentación,
+este reporte y la guía de estudio contestada. El trabajo se hizo en dos etapas:
+
+1. **Sesiones de agente de Claude** sobre el repositorio, reflejadas en el historial de commits (mensajes «Agent host session…»),
+   en las que se construyó la aplicación y su despliegue original con Podman.
+2. **Esta sesión de conversación con Claude**, en la que se reorganizó el repositorio para la entrega: `compose.yaml`,
+   `.env.example`, Dockerfiles y `.dockerignore` por servicio, scripts `deploy/init-*.sh`, autenticación local con usuarios de
+   prueba (`local_auth.py`, `/auth/login`, formulario en `App.tsx`), pruebas, CI/CD, README y borradores del reporte y la guía.
+
+Mi participación consistió en dirigir el trabajo, definir los requisitos (los de la rúbrica), ejecutar y probar el sistema
+(`podman compose up --build`, login, flujo de firma), reportar los errores encontrados y revisar los resultados.
+Los componentes de terceros (SignServer CE, nginx, PostgreSQL, MariaDB, ClamAV y las bibliotecas de la tabla anterior)
+se declaran en esta misma sección.
+
+**Guía de estudio:** las respuestas fueron generadas con Claude; la aritmética de los ejercicios numéricos fue verificada
+en esa misma sesión. Las respuestas abiertas son propuestas razonadas, no la única solución posible.
+
+**Límites y correcciones:** Claude no pudo ejecutar Docker en su entorno, por lo que las pruebas del stack las ejecuté yo.
+Un error suyo (el paquete `dpkg-sig`, inexistente en Debian bookworm) se detectó al construir las imágenes y se corrigió.
 
 ## 8. Defensa oral
 
